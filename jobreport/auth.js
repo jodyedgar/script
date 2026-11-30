@@ -13,6 +13,20 @@ const {cookieFile, ensureDirs, findLocalChrome, CHROME_PROFILE_DIR} = require(".
 const LOGIN_WAIT_MS = 5 * 60 * 1000; // give the human five minutes
 const COOKIE_DOMAINS = [".shopify.com", "admin.shopify.com", ".myshopify.com"];
 
+/**
+ * The store's permanent myshopify handle, from its storefront /meta.json (a
+ * renamed store's old and new addresses both answer with the same
+ * myshopify_domain). Null when the storefront can't say (password page, down).
+ */
+async function permanentHandle(handle) {
+  try {
+    const res = await fetch(`https://${handle}.myshopify.com/meta.json`, {redirect: "follow", signal: AbortSignal.timeout(8000)});
+    if (!res.ok) return null;
+    const d = String((await res.json()).myshopify_domain || "").toLowerCase();
+    return d.endsWith(".myshopify.com") ? d.replace(/\.myshopify\.com$/, "") : null;
+  } catch { return null; }
+}
+
 async function main() {
   const store = process.argv[2];
   if (!store) {
@@ -73,9 +87,13 @@ async function main() {
   const wanted = cookies.filter((c) =>
     COOKIE_DOMAINS.some((d) => c.domain === d || c.domain.endsWith(d)));
 
-  // Save under the requested handle (what Bucky tickets and Cody's preflight
-  // look up) and, for a renamed store, under the admin handle too.
-  const handles = adminHandle === handle ? [handle] : [handle, adminHandle];
+  // Save under the requested handle, the admin handle and the store's PERMANENT
+  // myshopify handle (from /meta.json). Bucky keys a store by its permanent
+  // domain and Cody's preflight reads that jar, whichever name was typed here
+  // (TICK-4470: a login run as the new name left the permanent jar expired).
+  const permanent = await permanentHandle(handle);
+  const handles = [...new Set([handle, adminHandle, permanent].filter(Boolean))];
+  if (permanent && permanent !== handle) console.log(`Permanent store handle: "${permanent}".`);
   const outs = handles.map((h) => {
     const out = cookieFile(h);
     fs.writeFileSync(out, JSON.stringify({
@@ -95,7 +113,8 @@ async function main() {
     const {execFileSync} = require("child_process");
     const os = require("os");
     const token = execFileSync("gcloud", ["auth", "print-access-token"], {encoding: "utf8"}).trim();
-    const doc = `https://firestore.googleapis.com/v1/projects/bucky-app-355a3/databases/(default)/documents/shops/${handle}.myshopify.com?updateMask.fieldPaths=jobReportAuth`;
+    const key = permanent || handle;
+    const doc = `https://firestore.googleapis.com/v1/projects/bucky-app-355a3/databases/(default)/documents/shops/${key}.myshopify.com?updateMask.fieldPaths=jobReportAuth`;
     const body = JSON.stringify({fields: {jobReportAuth: {mapValue: {fields: {
       savedAt: {timestampValue: new Date().toISOString()},
       host: {stringValue: os.hostname()},
@@ -103,7 +122,7 @@ async function main() {
       adminHandle: {stringValue: adminHandle},
     }}}}});
     const res = await fetch(doc, {method: "PATCH", headers: {Authorization: `Bearer ${token}`, "Content-Type": "application/json"}, body});
-    console.log(res.ok ? `Recorded jobReportAuth.savedAt on shops/${handle}.myshopify.com` : `(marker write skipped: HTTP ${res.status})`);
+    console.log(res.ok ? `Recorded jobReportAuth.savedAt on shops/${key}.myshopify.com` : `(marker write skipped: HTTP ${res.status})`);
   } catch (e) { console.log(`(marker write skipped: ${e.message.split("\n")[0]})`); }
 }
 
