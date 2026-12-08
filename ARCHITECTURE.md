@@ -1,6 +1,6 @@
 # Architecture - Current Active Files
 
-**Last Updated:** 2026-11-30 07:55:48
+**Last Updated:** 2026-12-08 09:14:36
 
 > ⚠️ **IMPORTANT for AI Assistants and Developers**
 >
@@ -15,51 +15,54 @@
 
 ```
 Directory tree (install 'tree' for better visualization):
-/Users/jodyedgar/Dropbox/scripts
-/Users/jodyedgar/Dropbox/scripts/.claude
-/Users/jodyedgar/Dropbox/scripts/.git
-/Users/jodyedgar/Dropbox/scripts/.necro
-/Users/jodyedgar/Dropbox/scripts/chat
-/Users/jodyedgar/Dropbox/scripts/claude-config-share
-/Users/jodyedgar/Dropbox/scripts/content
-/Users/jodyedgar/Dropbox/scripts/deprecated
-/Users/jodyedgar/Dropbox/scripts/echo-sonos-master
-/Users/jodyedgar/Dropbox/scripts/echo-sonos-master/echo
-/Users/jodyedgar/Dropbox/scripts/echo-sonos-master/echo/custom_slots
-/Users/jodyedgar/Dropbox/scripts/echo-sonos-master/lambda
-/Users/jodyedgar/Dropbox/scripts/echo-sonos-master/lambda/src
-/Users/jodyedgar/Dropbox/scripts/echo-sonos-master/node-sonos-http-api
-/Users/jodyedgar/Dropbox/scripts/echo-sonos-master/server
-/Users/jodyedgar/Dropbox/scripts/github
-/Users/jodyedgar/Dropbox/scripts/jobreport
-/Users/jodyedgar/Dropbox/scripts/jobreport/node_modules
-/Users/jodyedgar/Dropbox/scripts/nas
-/Users/jodyedgar/Dropbox/scripts/necro
-/Users/jodyedgar/Dropbox/scripts/necro/bin
-/Users/jodyedgar/Dropbox/scripts/necro/docs
-/Users/jodyedgar/Dropbox/scripts/necro/lib
-/Users/jodyedgar/Dropbox/scripts/necro/templates
-/Users/jodyedgar/Dropbox/scripts/necro/tests
-/Users/jodyedgar/Dropbox/scripts/node-sonos-http-api-master
-/Users/jodyedgar/Dropbox/scripts/node-sonos-http-api-master/lib
-/Users/jodyedgar/Dropbox/scripts/node-sonos-http-api-master/lib/actions
-/Users/jodyedgar/Dropbox/scripts/node-sonos-http-api-master/node_modules
-/Users/jodyedgar/Dropbox/scripts/node-sonos-http-api-master/static
-/Users/jodyedgar/Dropbox/scripts/node-sonos-http-api-master/static/docs
-/Users/jodyedgar/Dropbox/scripts/node-sonos-http-api-master/static/tts
-/Users/jodyedgar/Dropbox/scripts/sales
-/Users/jodyedgar/Dropbox/scripts/shopify
-/Users/jodyedgar/Dropbox/scripts/tickets
-/Users/jodyedgar/Dropbox/scripts/tickets/.necro
-/Users/jodyedgar/Dropbox/scripts/tickets/batch
-/Users/jodyedgar/Dropbox/scripts/tickets/deprecated
-/Users/jodyedgar/Dropbox/scripts/tickets/qa
-/Users/jodyedgar/Dropbox/scripts/tickets/qa-logs
-/Users/jodyedgar/Dropbox/scripts/tickets/qa-logs/scratchpad
-/Users/jodyedgar/Dropbox/scripts/tickets/qa/node_modules
-/Users/jodyedgar/Dropbox/scripts/timeline
-/Users/jodyedgar/Dropbox/scripts/timeline/__pycache__
-/Users/jodyedgar/Dropbox/scripts/travel
+/Users/jodyedgar/Dropbox/Scripts
+/Users/jodyedgar/Dropbox/Scripts/.claude
+/Users/jodyedgar/Dropbox/Scripts/.contracts
+/Users/jodyedgar/Dropbox/Scripts/.contracts/.state
+/Users/jodyedgar/Dropbox/Scripts/.contracts/proposed
+/Users/jodyedgar/Dropbox/Scripts/.git
+/Users/jodyedgar/Dropbox/Scripts/.necro
+/Users/jodyedgar/Dropbox/Scripts/chat
+/Users/jodyedgar/Dropbox/Scripts/claude-config-share
+/Users/jodyedgar/Dropbox/Scripts/content
+/Users/jodyedgar/Dropbox/Scripts/deprecated
+/Users/jodyedgar/Dropbox/Scripts/echo-sonos-master
+/Users/jodyedgar/Dropbox/Scripts/echo-sonos-master/echo
+/Users/jodyedgar/Dropbox/Scripts/echo-sonos-master/echo/custom_slots
+/Users/jodyedgar/Dropbox/Scripts/echo-sonos-master/lambda
+/Users/jodyedgar/Dropbox/Scripts/echo-sonos-master/lambda/src
+/Users/jodyedgar/Dropbox/Scripts/echo-sonos-master/node-sonos-http-api
+/Users/jodyedgar/Dropbox/Scripts/echo-sonos-master/server
+/Users/jodyedgar/Dropbox/Scripts/github
+/Users/jodyedgar/Dropbox/Scripts/jobreport
+/Users/jodyedgar/Dropbox/Scripts/jobreport/node_modules
+/Users/jodyedgar/Dropbox/Scripts/nas
+/Users/jodyedgar/Dropbox/Scripts/necro
+/Users/jodyedgar/Dropbox/Scripts/necro/bin
+/Users/jodyedgar/Dropbox/Scripts/necro/docs
+/Users/jodyedgar/Dropbox/Scripts/necro/lib
+/Users/jodyedgar/Dropbox/Scripts/necro/templates
+/Users/jodyedgar/Dropbox/Scripts/necro/tests
+/Users/jodyedgar/Dropbox/Scripts/node-sonos-http-api-master
+/Users/jodyedgar/Dropbox/Scripts/node-sonos-http-api-master/lib
+/Users/jodyedgar/Dropbox/Scripts/node-sonos-http-api-master/lib/actions
+/Users/jodyedgar/Dropbox/Scripts/node-sonos-http-api-master/node_modules
+/Users/jodyedgar/Dropbox/Scripts/node-sonos-http-api-master/static
+/Users/jodyedgar/Dropbox/Scripts/node-sonos-http-api-master/static/docs
+/Users/jodyedgar/Dropbox/Scripts/node-sonos-http-api-master/static/tts
+/Users/jodyedgar/Dropbox/Scripts/sales
+/Users/jodyedgar/Dropbox/Scripts/shopify
+/Users/jodyedgar/Dropbox/Scripts/tickets
+/Users/jodyedgar/Dropbox/Scripts/tickets/.necro
+/Users/jodyedgar/Dropbox/Scripts/tickets/batch
+/Users/jodyedgar/Dropbox/Scripts/tickets/deprecated
+/Users/jodyedgar/Dropbox/Scripts/tickets/qa
+/Users/jodyedgar/Dropbox/Scripts/tickets/qa-logs
+/Users/jodyedgar/Dropbox/Scripts/tickets/qa-logs/scratchpad
+/Users/jodyedgar/Dropbox/Scripts/tickets/qa/node_modules
+/Users/jodyedgar/Dropbox/Scripts/timeline
+/Users/jodyedgar/Dropbox/Scripts/timeline/__pycache__
+/Users/jodyedgar/Dropbox/Scripts/travel
 ```
 
 ## Active Source Directories
@@ -112,6 +115,8 @@ No PowerShell scripts found.
 
 ## Documentation
 
+- `.contracts/README.md` (1.4 KB)
+  - .contracts/
 - `claude-config-share/mcp-servers.md` (4.4 KB)
   - MCP Server Setup Guide
 - `claude-config-share/README.md` (6.5 KB)
@@ -132,7 +137,7 @@ No PowerShell scripts found.
   - NECRO SETUP - Instructions for Claude Code
 - `necro/NECRO_IMPLEMENTATION_GUIDE.md` (12.1 KB)
   - Necro System - Implementation Guide for Claude Code
-- `necro/README.md` (14.7 KB)
+- `necro/README.md` (15.1 KB)
   - Necro - Project Archaeology & Cleanup System
 - `necro/SKILL_MIGRATION_PLAN.md` (8.8 KB)
   - Necro Skill Migration Plan
@@ -153,11 +158,11 @@ No package.json found.
 
 **Recent Commits:**
 ```
+54fd698 jobreport auth: save the login under the store's permanent handle too
+e7b9bb7 chore(necro): regenerate ARCHITECTURE.md (was a year old, flagged expired on the colony TV)
 5d1e9e9 github-apps-add-repo.sh: make executable
 782654b jobreport auth: finish when a renamed store redirects to its new admin handle
 1022496 tickets: canonical status vocabulary (Bucky #641) — Scoping default, Internal/Client Review, strict validation
-43451eb necro: add `necro watch` second-agent watcher; fix --help recursion
-8fde406 shopify: add new theme repos to the Bucky GitHub Apps during store setup
 ```
 
 ---

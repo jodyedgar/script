@@ -1,0 +1,76 @@
+#!/bin/bash
+# necro-status - One line per check, for the start of a Claude session.
+# Part of the Necro project archaeology and cleanup system
+#
+# Prints at most two lines, e.g.
+#   ✅ Necro initialized
+#   ✅ Architecture found and up to date (2026-11-30)
+# Anything that needs action is a single ⚠️/❌ line naming the fix.
+# Exit: 0 all good, 1 something needs action.
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+source "$SCRIPT_DIR/../lib/common.sh"
+
+MAX_AGE_DAYS=30
+
+if [[ "$1" == "--help" || "$1" == "-h" ]]; then
+    echo "Usage: necro status"
+    echo "One-line checks: Necro initialized, ARCHITECTURE.md present and current."
+    echo "Stale = files added/removed/renamed since its 'Last Updated', or older than ${MAX_AGE_DAYS} days."
+    exit 0
+fi
+
+ROOT="$(get_project_root)"
+cd "$ROOT" || exit 1
+rc=0
+
+if [[ -f .necro/config.json ]]; then
+    echo "✅ Necro initialized"
+else
+    echo "❌ Necro not initialized → run: necro init"
+    exit 1
+fi
+
+ARCH="ARCHITECTURE.md"
+if [[ ! -f "$ARCH" ]]; then
+    echo "⚠️ No ARCHITECTURE.md → run: necro arch"
+    exit 1
+fi
+
+# "**Last Updated:** 2026-11-30 07:55:48" (falls back to the file's mtime)
+updated="$(grep -m1 -oE 'Last Updated:\*?\*? *[0-9]{4}-[0-9]{2}-[0-9]{2}( [0-9:]{8})?' "$ARCH" | grep -oE '[0-9]{4}-[0-9]{2}-[0-9]{2}( [0-9:]{8})?')"
+[[ -z "$updated" ]] && updated="$(get_file_date "$ARCH")"
+day="${updated:0:10}"
+
+# Age in days (BSD date, then GNU date)
+then_s="$(date -j -f '%Y-%m-%d' "$day" +%s 2>/dev/null || date -d "$day" +%s 2>/dev/null)"
+age=$(( ( $(date +%s) - ${then_s:-0} ) / 86400 ))
+
+# Structural changes since then: committed adds/deletes/renames, plus untracked
+# files newer than ARCHITECTURE.md. Edits to existing files don't make it stale.
+changed=0
+if is_git_repo; then
+    # Skip config ignore_dirs (deprecated, .necro, node_modules, __pycache__, ...) at any depth.
+    excludes=(':(exclude)ARCHITECTURE.md' ':(exclude,glob)**/.contracts/**' ':(exclude,glob)**/__pycache__/**')
+    while IFS= read -r d; do
+        [[ -n "$d" ]] && excludes+=(":(exclude,glob)**/$d/**")
+    done < <(python3 -c 'import json; print("\n".join(json.load(open(".necro/config.json")).get("inventory_settings",{}).get("ignore_dirs",[])))' 2>/dev/null)
+    committed="$(git log --since="$updated" --diff-filter=ADR --name-only --pretty=format: -- . "${excludes[@]}" 2>/dev/null \
+        | sed '/^$/d' | sort -u | wc -l | tr -d ' ')"
+    untracked="$(git ls-files --others --exclude-standard -- . "${excludes[@]}" 2>/dev/null \
+        | while IFS= read -r f; do [[ "$f" -nt "$ARCH" ]] && echo "$f"; done | wc -l | tr -d ' ')"
+    changed=$(( committed + untracked ))
+fi
+
+if (( changed > 0 )); then
+    noun=files; (( changed == 1 )) && noun=file
+    echo "⚠️ Architecture stale: ${changed} ${noun} added/removed since ${day} → run: necro arch"
+    rc=1
+elif (( age > MAX_AGE_DAYS )); then
+    echo "⚠️ Architecture stale: last updated ${day} (${age} days ago) → run: necro arch"
+    rc=1
+else
+    echo "✅ Architecture found and up to date (${day})"
+fi
+
+exit $rc

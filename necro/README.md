@@ -251,6 +251,20 @@ necro deprecate [mode] [options]
 - Logs to `DEPRECATION_LOG.md`
 - Includes date, reason, replacement, deletion date
 
+### necro status
+
+One line per check — what Claude shows when Necro loads, so the chat stays short.
+
+```bash
+necro status
+✅ Necro initialized
+✅ Architecture found and up to date (2026-11-30)
+```
+
+Stale (`⚠️ ... → run: necro arch`) means files were added, removed or renamed since the
+ARCHITECTURE.md "Last Updated" stamp (config `ignore_dirs` skipped), or it is over 30 days
+old. Exit 0 when all good, 1 when something needs action.
+
 ### necro arch
 
 Generate/update ARCHITECTURE.md with current project state.

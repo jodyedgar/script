@@ -22,6 +22,7 @@ show_usage() {
     echo "  ${GREEN}inventory${NC}     Generate project inventory scan"
     echo "  ${GREEN}deprecate${NC}     Manage file deprecation"
     echo "  ${GREEN}arch${NC}          Generate/update ARCHITECTURE.md"
+    echo "  ${GREEN}status${NC}        One-line checks: initialized, architecture up to date"
     echo "  ${GREEN}test${NC}          Run project tests"
     echo "  ${GREEN}watch${NC}         Second agent that watches changes and flags what you should know"
     echo "  ${GREEN}help${NC}          Show this help message"
@@ -84,6 +85,9 @@ main() {
             ;;
         architecture|arch)
             "$SCRIPT_DIR/necro-architecture" "$@"
+            ;;
+        status|st)
+            "$SCRIPT_DIR/necro-status" "$@"
             ;;
         test)
             "$SCRIPT_DIR/necro-test" "$@"
