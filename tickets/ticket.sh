@@ -287,12 +287,13 @@ print_video_check() {
         .fields.videoQa.mapValue.fields.items.arrayValue.values // [] | .[].mapValue.fields
         | (.verdict.stringValue // "unsure") as $v
         | (.reason.stringValue // "") as $why
-        | (if $v == "shown" then "[ok]     " elif $why != "" then "[why ok] " elif $v == "unsure" or .kind.stringValue != "check" then "[look]   " else "[MISSING]" end)
+        | (if $v == "shown" then "[ok]     " elif $why != "" then "[why ok] " elif .advisory.booleanValue == true then "[extra]  " elif $v == "unsure" or .kind.stringValue != "check" then "[look]   " else "[MISSING]" end)
           + " " + (.label.stringValue // "")
           + (if $v == "shown" then "" else
               "\n            asked for: " + (.text.stringValue // "")
               + "\n            seen:      " + (.evidence.stringValue // "")
-              + (if $why != "" then "\n            reason:    " + $why else "" end) end)'
+              + (if $why != "" then "\n            reason:    " + $why else "" end)
+              + (if .cause.stringValue then "\n            cause:     " + (.cause.stringValue | gsub("_"; " ")) + (if .next.stringValue then ". " + .next.stringValue else "" end) else "" end) end)'
     echo ""
     case "$STATE" in
         all_shown|explained)
