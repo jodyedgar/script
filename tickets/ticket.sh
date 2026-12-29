@@ -48,7 +48,11 @@
 #   --timeline FILE              timeline.json written by jobreport record.js next to the
 #                                video (auto-detected when --video is a local file). Lets the
 #                                voiceover follow the footage segment by segment.
-#   --job-report-status          Show the ticket's job report (transcript, video, status).
+#   --job-report-status          Show the ticket's job report (transcript, video, status) and
+#                                its video check.
+#   --no-wait                    Don't wait for the video check after submitting.
+#                                Exit codes for both: 0 check passed, 3 failed (film again),
+#                                4 needs a person, 5 still running. JR_WAIT_SECS sets the wait.
 #
 # Examples:
 #   # Start working on a ticket (fetch details, set In Progress)
@@ -234,6 +238,81 @@ download_project_assets() {
 
 STORAGE_BUCKET="bucky-app-355a3.firebasestorage.app"
 
+# After a report's video is built, Bucky checks it against the ticket's QA checklist
+# (ticketJobReports/{id}.videoQa). A report at "draft" is NOT ready until that ends.
+# Exit codes, used by --job-report and --job-report-status:
+#   0 passed   3 failed, film it again   4 needs a person   5 still running / no result
+JR_EXIT_REFILM=3
+JR_EXIT_PERSON=4
+JR_EXIT_PENDING=5
+
+# pending | error | none | <result>, for the video the report has NOW. $1 = report JSON.
+video_check_state() {
+    echo "$1" | jq -r '
+        (.fields.video.mapValue.fields // {}) as $v
+        | (.fields.videoQa.mapValue.fields // null) as $q
+        | if ($v.status.stringValue // "") == "error" then "none"
+          elif ($v.status.stringValue // "") != "ready" then "pending"
+          elif $q == null then "pending"
+          # A result for an earlier video says nothing about this one.
+          elif ($q.sourcePath.stringValue // "") != ($v.storagePath.stringValue // "") then "pending"
+          elif $q.status.stringValue == "error" then "error"
+          elif $q.status.stringValue == "done" then ($q.result.stringValue // "error")
+          else "pending" end' 2>/dev/null || echo "pending"
+}
+
+# Print the check's result and what to do about it. $1 = report JSON. Returns a code above.
+print_video_check() {
+    local REPORT="$1"
+    local STATE=$(video_check_state "$REPORT")
+    echo ""
+    echo -e "${BLUE}VIDEO CHECK:${NC}"
+    echo "----------------------------------------"
+    if [ "$STATE" = "pending" ]; then
+        echo -e "${YELLOW}Not finished. Do not call this report ready yet.${NC}"
+        return $JR_EXIT_PENDING
+    fi
+    if [ "$STATE" = "none" ]; then
+        echo -e "${RED}No video was made, so there is nothing to check.${NC}"
+        return $JR_EXIT_PERSON
+    fi
+    if [ "$STATE" = "error" ]; then
+        local QA_ERR=$(echo "$REPORT" | jq -r '.fields.videoQa.mapValue.fields.error.stringValue // "no reason given"')
+        echo -e "${RED}The check itself failed: $QA_ERR${NC}"
+        echo "Run it again from the Job Reports screen."
+        return $JR_EXIT_PERSON
+    fi
+
+    echo "$REPORT" | jq -r '
+        .fields.videoQa.mapValue.fields.items.arrayValue.values // [] | .[].mapValue.fields
+        | (.verdict.stringValue // "unsure") as $v
+        | (.reason.stringValue // "") as $why
+        | (if $v == "shown" then "[ok]     " elif $why != "" then "[why ok] " elif $v == "unsure" or .kind.stringValue != "check" then "[look]   " else "[MISSING]" end)
+          + " " + (.label.stringValue // "")
+          + (if $v == "shown" then "" else
+              "\n            asked for: " + (.text.stringValue // "")
+              + "\n            seen:      " + (.evidence.stringValue // "")
+              + (if $why != "" then "\n            reason:    " + $why else "" end) end)'
+    echo ""
+    case "$STATE" in
+        all_shown|explained)
+            echo -e "${GREEN}Passed ($STATE). Ready for approval.${NC}"
+            return 0 ;;
+        needs_refilm)
+            echo -e "${RED}FAILED: the video doesn't show the [MISSING] items.${NC}"
+            echo "For each one, decide which it is:"
+            echo "  1. Not filmed        -> film it and submit again."
+            echo "  2. Not in the work   -> fix the work, then film it. Publishing or deploying still needs its usual OK."
+            echo "  3. Not in the ticket -> a wrong checklist item. Don't refilm; tell the reviewer, who can Approve anyway."
+            echo "If something can't be filmed, the narration has to say why (--qa-notes, or the timeline labels)."
+            echo "Stop after 5 recordings in total and hand it to a person with what is still missing."
+            return $JR_EXIT_REFILM ;;
+        *)
+            echo -e "${YELLOW}A person has to judge this one ($STATE).${NC}"
+            return $JR_EXIT_PERSON ;;
+    esac
+}
+
 # Print a job report doc's status/transcript/video. $1 = ticket doc id.
 check_job_report() {
     local TICKET_DOC_ID="$1"
@@ -261,11 +340,20 @@ check_job_report() {
     [ -n "$AUDIO_ERR" ] && echo -e "${RED}Audio error: $AUDIO_ERR${NC}"
     [ -n "$TOP_ERR" ] && echo -e "${RED}Pipeline error: $TOP_ERR${NC}"
     [ -n "$APPROVED_BY" ] && echo -e "Approved by: $APPROVED_BY"
+    # Approved or rejected: a person has already decided.
+    if [ "$JR_STATUS" = "approved" ] || [ "$JR_STATUS" = "rejected" ]; then
+        return 0
+    fi
+    if [ "$JR_STATUS" = "error" ]; then
+        return $JR_EXIT_PERSON
+    fi
+    local CHECK_CODE=0
+    print_video_check "$REPORT" || CHECK_CODE=$?
     if [ "$JR_STATUS" = "draft" ]; then
         echo ""
-        echo -e "Review & approve in the ${CYAN}Job Reports${NC} screen: https://bucky.sunbowl.ca (Admin > Job Reports)"
+        echo -e "Review in the ${CYAN}Job Reports${NC} screen: https://bucky.sunbowl.ca (Admin > Job Reports)"
     fi
-    return 0
+    return $CHECK_CODE
 }
 
 # Submit the job-report contract for a ticket.
@@ -395,25 +483,35 @@ submit_job_report() {
     echo -e "${GREEN}Job report submitted (attempt $ATTEMPT) — pipeline is generating...${NC}"
     echo "  (Gemini transcript -> Jody-voice audio -> GIF+audio MP4 with captions)"
 
-    # ---- Poll for the generated report (~30-60s incl. cold start) ----
-    local i
-    for ((i=0; i<40; i++)); do
-        sleep 3
-        local REPORT=$(get_document "ticketJobReports/$TICKET_DOC_ID")
-        local JR_STATUS=$(echo "$REPORT" | jq -r '.fields.status.stringValue // empty')
-        local JR_ATTEMPT=$(echo "$REPORT" | jq -r '.fields.qaAttempt.integerValue // empty')
-        if [ "$JR_ATTEMPT" = "$ATTEMPT" ] && { [ "$JR_STATUS" = "draft" ] || [ "$JR_STATUS" = "error" ]; }; then
-            echo ""
-            check_job_report "$TICKET_DOC_ID"
-            return 0
+    # ---- Wait for the report, then for the video check on it ----
+    # Transcript, audio and video take 2-4 minutes; the check about 2 more, and
+    # it handles one report at a time, so several at once take longer.
+    if [ "$JR_NO_WAIT" = true ]; then
+        echo "Not waiting. The report isn't ready until its video check passes:"
+        echo "  $0 $TICKET_ID --job-report-status"
+        return 0
+    fi
+    local DEADLINE=$((SECONDS + ${JR_WAIT_SECS:-540}))
+    local REPORT JR_STATUS JR_ATTEMPT
+    while [ $SECONDS -lt $DEADLINE ]; do
+        sleep 5
+        REPORT=$(get_document "ticketJobReports/$TICKET_DOC_ID")
+        JR_STATUS=$(echo "$REPORT" | jq -r '.fields.status.stringValue // empty')
+        JR_ATTEMPT=$(echo "$REPORT" | jq -r '.fields.qaAttempt.integerValue // empty')
+        if [ "$JR_ATTEMPT" = "$ATTEMPT" ]; then
+            if [ "$JR_STATUS" = "error" ] || { [ "$JR_STATUS" = "draft" ] && [ "$(video_check_state "$REPORT")" != "pending" ]; }; then
+                echo ""
+                check_job_report "$TICKET_DOC_ID"
+                return $?
+            fi
         fi
         printf "."
     done
 
     echo ""
-    echo -e "${YELLOW}Still generating after 2 minutes — check later with:${NC}"
+    echo -e "${YELLOW}The video or its check is still running. The report isn't ready yet. Check with:${NC}"
     echo "  $0 $TICKET_ID --job-report-status"
-    return 0
+    return $JR_EXIT_PENDING
 }
 
 show_usage() {
@@ -452,7 +550,10 @@ show_usage() {
     echo "  --gif FILE_OR_URL            GIF: thumbnail alongside --video, or legacy 10-20s loop alone"
     echo "  --qa-notes TEXT              What you verified, in plain client language"
     echo "                               (feeds the voiceover; falls back to --summary)"
-    echo "  --job-report-status          Show this ticket's job report status/video"
+    echo "  --job-report-status          Show this ticket's job report status/video and its video check"
+    echo "  --no-wait                    Submit and return without waiting for the video check"
+    echo "                               (it waits up to 9 min by default; JR_WAIT_SECS changes that)"
+    echo "  Exit codes: 0 check passed, 3 failed (film again), 4 needs a person, 5 still running"
     echo ""
     echo "Examples:"
     echo "  $0 TICK-1234"
@@ -808,6 +909,7 @@ QA_BEFORE=false
 QA_AFTER=false
 QA_AFTER_FILE=""
 JOB_REPORT=false
+JR_NO_WAIT=false
 JR_GIF=""
 JR_VIDEO=""
 JR_TIMELINE=""
@@ -830,6 +932,7 @@ while [[ $# -gt 0 ]]; do
         --qa-after) QA_AFTER=true; FETCH_ONLY=false; shift ;;
         --qa-after-file) QA_AFTER_FILE="$2"; FETCH_ONLY=false; shift 2 ;;
         --job-report) JOB_REPORT=true; FETCH_ONLY=false; shift ;;
+        --no-wait) JR_NO_WAIT=true; shift ;;
         --gif) JR_GIF="$2"; shift 2 ;;
         --video) JR_VIDEO="$2"; shift 2 ;;
         --timeline) JR_TIMELINE="$2"; shift 2 ;;
@@ -1166,12 +1269,20 @@ fi
 if [ "$JOB_REPORT" = true ]; then
     echo ""
     echo -e "${BLUE}Submitting job report...${NC}"
-    submit_job_report
+    JR_CODE=0
+    submit_job_report || JR_CODE=$?
 fi
 
 # Final summary
 echo ""
 echo -e "${CYAN}========================================${NC}"
-echo -e "${GREEN}Ticket $TICKET_ID updated successfully!${NC}"
+case "${JR_CODE:-0}" in
+    0) echo -e "${GREEN}Ticket $TICKET_ID updated successfully!${NC}" ;;
+    3) echo -e "${RED}Ticket $TICKET_ID updated, but its job report video FAILED the check (see above).${NC}" ;;
+    4) echo -e "${YELLOW}Ticket $TICKET_ID updated, but its job report needs a person (see above).${NC}" ;;
+    5) echo -e "${YELLOW}Ticket $TICKET_ID updated. Its job report is not ready: the video check hasn't finished.${NC}" ;;
+    *) echo -e "${RED}Ticket $TICKET_ID: the job report was not submitted (see above).${NC}" ;;
+esac
 echo -e "${CYAN}========================================${NC}"
 echo "View: https://bucky.sunbowl.ca (Databases > Tickets)"
+exit "${JR_CODE:-0}"
